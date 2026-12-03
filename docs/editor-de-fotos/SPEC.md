@@ -110,7 +110,7 @@ Output = the photo at its **native pixel size**, not cropped or resized, with th
 
 ## 7. Architecture
 
-- **One file:** `editor-de-fotos.html`, made up of `<style>`, markup, and one `<script>` with no dependencies.
+- **One file:** `index.html` (served at `…/editor-de-fotos/` on GitHub Pages), made up of `<style>`, markup, and one `<script>` with no dependencies.
 - **State** is a single plain object:
   ```js
   state = {
