@@ -40,18 +40,7 @@
     background: var(--panel);
     border-bottom: 2px solid var(--line);
   }
-  .top h1 { font-size: 26px; white-space: nowrap; }
-  .steps { display: flex; align-items: center; gap: 8px; list-style: none; margin: 0; padding: 0; flex: 1; flex-wrap: wrap; }
-  .steps li { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 19px; }
-  .steps li.sep { font-size: 26px; color: var(--line); }
-  .steps .num {
-    display: inline-grid; place-items: center;
-    width: 34px; height: 34px; border-radius: 50%;
-    border: 2px solid var(--line); font-weight: 700; font-size: 17px;
-  }
-  .steps li.current { color: var(--ink); font-weight: 700; }
-  .steps li.current .num { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .steps li.done .num { background: var(--ok-bg); border-color: var(--ok-ink); color: var(--ok-ink); }
+  .top h1 { font-size: 26px; white-space: nowrap; flex: 1; }
 
   /* ---------- Buttons ---------- */
   .btn {
@@ -105,6 +94,7 @@
   .panel { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 2px solid var(--line); }
   .panel-body { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
   .panel-body h2 { font-size: 28px; }
+  .panel-body h2.h2-small { font-size: 23px; }
   .panel-body p { margin: 0; }
   .hint { color: var(--muted); }
   .panel-nav { display: flex; gap: 12px; padding: 16px 24px; border-top: 2px solid var(--line); }
@@ -144,13 +134,29 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
     font-size: 26px; font-weight: 700;
   }
-  .slot-empty:hover, .slot.dragover .slot-empty { border-color: #fff; background: rgba(255,255,255,.14); }
+  .slot-empty:hover { border-color: #fff; background: rgba(255,255,255,.14); }
   .slot-empty .plus { font-size: 64px; line-height: 1; }
-  .slot-empty small { font-size: 19px; font-weight: 400; color: #ddd; }
-  .slot-img { flex: 1; min-height: 0; display: grid; place-items: center; border-radius: 12px; }
-  .slot.dragover .slot-img { outline: 4px dashed #fff; outline-offset: 4px; }
-  .slot-img img { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 4px 20px rgba(0,0,0,.5); }
+  .slot-img { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
+  .slot-photo { position: relative; display: block; cursor: pointer; }
+  .slot-photo img { display: block; max-width: 100cqw; max-height: 100cqh; box-shadow: 0 4px 20px rgba(0,0,0,.5); }
+  .change-btn {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+    white-space: nowrap; box-shadow: 0 2px 12px rgba(0,0,0,.45);
+  }
   .slot-msg { flex: 1; display: grid; place-items: center; color: #fff; font-size: 24px; }
+
+  /* ---------- Saved overlay ---------- */
+  .saved-overlay {
+    position: absolute; inset: 0; z-index: 2;
+    background: rgba(30,28,25,.72);
+    display: grid; place-items: center; padding: 24px;
+  }
+  .saved-box {
+    background: #fff; border-radius: 20px; padding: 28px 32px;
+    display: flex; flex-direction: column; align-items: center; gap: 20px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.45); min-width: min(420px, 100%);
+  }
+  .saved-title { font-size: 32px; font-weight: 800; color: var(--ok-ink); }
 
   /* ---------- Modal & busy ---------- */
   .modal, .busy {
@@ -191,13 +197,12 @@
 
 <header class="top">
   <h1>Editor de Fotos</h1>
-  <ol id="steps" class="steps" aria-label="Pasos"></ol>
   <button id="restartBtn" class="btn" data-action="restart" hidden>↺ Empezar de nuevo</button>
 </header>
 
 <main style="display:grid; min-height:0">
   <section id="home" class="home">
-    <h2>¿Qué quiere hacer?</h2>
+    <h2>¿Qué quieres hacer?</h2>
     <div class="choices">
       <button class="choice" data-action="mode" data-mode="single">
         <svg width="150" height="110" viewBox="0 0 150 110" aria-hidden="true">
@@ -219,7 +224,7 @@
           <path d="M85 101 Q110 60 135 101 Z" fill="#c76b4a"/>
         </svg>
         <span class="choice-title">Dos fotos juntas</span>
-        <span class="choice-sub">Unir dos fotos en una, y ponerles texto si quiere</span>
+        <span class="choice-sub">Unir dos fotos en una y, si quieres, ponerles texto</span>
       </button>
     </div>
   </section>
@@ -228,6 +233,12 @@
     <div id="stage" class="stage">
       <div id="slots" class="slots"></div>
       <canvas id="preview" aria-label="Vista previa de la foto"></canvas>
+      <div id="savedOverlay" class="saved-overlay" hidden>
+        <div class="saved-box" role="status">
+          <div class="saved-title">✓ Foto guardada</div>
+          <button class="btn primary big" data-action="restart">↺ Empezar de nuevo</button>
+        </div>
+      </div>
     </div>
     <aside class="panel">
       <div id="panelBody" class="panel-body"></div>
@@ -268,7 +279,7 @@
     { v: '#ffffff', n: 'Blanco' },  { v: '#111111', n: 'Negro' },
     { v: '#ffd400', n: 'Amarillo' },{ v: '#e0201b', n: 'Rojo' },
     { v: '#1f5fd6', n: 'Azul' },    { v: '#1e9e3a', n: 'Verde' },
-    { v: '#ff5fa8', n: 'Rosa' },    { v: '#ff8a00', n: 'Naranja' },
+    { v: '#7a4a24', n: 'Marrón' },  { v: '#d6249f', n: 'Fucsia' },
   ];
   const FONT_FAMILY = '"Helvetica Neue", Helvetica, Arial, sans-serif';
   const LINE_HEIGHT = 1.2;
@@ -278,16 +289,15 @@
   const MAX_ZOOM = 4;
   const ZOOM_STEP = 1.25;
   const JPEG_QUALITY = 0.95;
-  const MAX_TEXTS = 1; // only one text box for now
-  const STEP_LABEL = { fotos: 'Fotos', ajustar: 'Ajustar', texto: 'Texto', guardar: 'Guardar' };
+  const CLICK_GUARD_MS = 1000; // ignore clicks right after choosing a mode (double-click protection)
 
   // ================= Elements =================
   const $ = (s) => document.querySelector(s);
   const els = {
     home: $('#home'), ws: $('#workspace'), stage: $('#stage'), slots: $('#slots'),
     canvas: $('#preview'), panel: $('#panelBody'), back: $('#backBtn'), next: $('#nextBtn'),
-    steps: $('#steps'), restart: $('#restartBtn'), file: $('#fileInput'),
-    modal: $('#modal'), busy: $('#busy'),
+    restart: $('#restartBtn'), file: $('#fileInput'),
+    modal: $('#modal'), busy: $('#busy'), savedOverlay: $('#savedOverlay'),
   };
   const pctx = els.canvas.getContext('2d');
 
@@ -296,29 +306,31 @@
   function freshState() {
     return {
       mode: null,            // 'single' | 'collage'
-      step: 'inicio',        // 'inicio' | 'fotos' | 'ajustar' | 'texto' | 'guardar'
+      step: 'inicio',        // 'inicio' | 'fotos' | 'ajustar' | 'texto0' | 'texto1' | 'guardar'
       layout: 'horizontal',  // 'horizontal' (lado a lado) | 'vertical' (una encima de otra)
       photos: [null, null],
       loading: [false, false],
       error: '',
-      texts: [],
-      selectedId: null,
-      nextId: 1,
+      texts: [],             // at most one per text step: { slot: 0|1, content, x, y, size, color }
       dirty: false,
       saved: null,
     };
   }
-  const stepsFor = (mode) => mode === 'collage' ? ['fotos', 'ajustar', 'texto', 'guardar'] : ['fotos', 'texto', 'guardar'];
+  const stepsFor = (mode) => mode === 'collage'
+    ? ['fotos', 'ajustar', 'texto0', 'texto1', 'guardar']
+    : ['fotos', 'texto0', 'guardar'];
+  const textSlot = () => state.step === 'texto1' ? 1 : state.step === 'texto0' ? 0 : -1;
+  const isTextStep = () => textSlot() >= 0;
   const photoCount = () => state.mode === 'collage' ? 2 : 1;
   const photosReady = () => state.photos.slice(0, photoCount()).every(Boolean);
   const hasAnyPhoto = () => state.photos.some(Boolean);
-  const selectedText = () => state.texts.find(t => t.id === state.selectedId) || null;
+  // The text being edited in the current text step (each text step has its own text).
+  const activeText = () => state.texts.find(t => t.slot === textSlot()) || null;
   const markDirty = () => { state.dirty = true; state.saved = null; };
 
   // ================= Helpers =================
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmt = (n) => n.toLocaleString('es-ES');
   const sizeFrac = (key) => (SIZES.find(s => s.key === key) || SIZES[2]).frac;
   const fontStr = (px) => `bold ${px}px ${FONT_FAMILY}`;
   function isLight(hex) {
@@ -374,15 +386,15 @@
       if (state.mode === 'single' && state.step === 'fotos') {
         // Go straight to adding text.
         state.loading[i] = false;
-        goTo('texto');
-        if (!state.texts.length) addText();
+        goTo('texto0');
+        if (!activeText()) addText();
         return;
       }
     } catch (e) {
       console.error(e);
       state.error = /\.(heic|heif)$/i.test(file.name)
-        ? 'Esta foto es del iPhone (formato HEIC) y este navegador no la puede abrir. Abra el editor con Safari, o pruebe con otra foto.'
-        : 'No se pudo abrir esta foto. Pruebe con otra.';
+        ? 'Esta foto es del iPhone (formato HEIC) y este navegador no la puede abrir. Abre el editor con Safari, o prueba con otra foto.'
+        : 'No se pudo abrir esta foto. Prueba con otra.';
     }
     state.loading[i] = false;
     update();
@@ -516,8 +528,10 @@
     pctx.setTransform(1, 0, 0, 1, 0, 0);
     drawScene(pctx, pw, ph, false);
 
-    const t = selectedText();
-    if (state.step === 'texto' && t) {
+    if (state.step === 'ajustar') drawMoveHint(dpr);
+
+    const t = activeText();
+    if (t) {
       const b = textBox(t);
       pctx.save();
       pctx.lineWidth = 5 * dpr;
@@ -529,6 +543,37 @@
       pctx.strokeRect(b.x, b.y, b.w, b.h);
       pctx.restore();
     }
+  }
+
+  // Ajustar: when the mouse is over a photo, outline it and say how to move it.
+  let hoverCell = -1;
+  function drawMoveHint(dpr) {
+    const i = drag && drag.kind === 'pan' ? drag.i : hoverCell;
+    if (i < 0 || state.mode !== 'collage') return;
+    const c = cells(view.pw, view.ph)[i];
+    const pl = photoPlacement(state.photos[i], c);
+    const canMove = pl.ox > 1 || pl.oy > 1;
+    pctx.save();
+    const lw = 4 * dpr;
+    pctx.lineWidth = lw;
+    pctx.strokeStyle = '#fff';
+    pctx.strokeRect(c.x + lw / 2, c.y + lw / 2, c.w - lw, c.h - lw);
+    if (!drag) {
+      const label = canMove ? '✥  Arrastra para mover la foto' : 'Pulsa «Acercar» para poder moverla';
+      pctx.font = `bold ${18 * dpr}px ${FONT_FAMILY}`;
+      const tw = pctx.measureText(label).width;
+      const bw = Math.min(c.w - 16 * dpr, tw + 32 * dpr), bh = 46 * dpr;
+      const bx = c.x + (c.w - bw) / 2, by = c.y + (c.h - bh) / 2;
+      pctx.fillStyle = 'rgba(0,0,0,0.72)';
+      pctx.beginPath();
+      if (pctx.roundRect) pctx.roundRect(bx, by, bw, bh, 23 * dpr); else pctx.rect(bx, by, bw, bh);
+      pctx.fill();
+      pctx.fillStyle = '#fff';
+      pctx.textAlign = 'center';
+      pctx.textBaseline = 'middle';
+      pctx.fillText(label, c.x + c.w / 2, by + bh / 2, bw - 16 * dpr);
+    }
+    pctx.restore();
   }
 
   let rafPending = false;
@@ -546,11 +591,10 @@
   }
 
   function hitText(pt) {
-    for (let i = state.texts.length - 1; i >= 0; i--) {
-      const b = textBox(state.texts[i]);
-      if (pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h) return state.texts[i];
-    }
-    return null;
+    const t = activeText();
+    if (!t) return null;
+    const b = textBox(t);
+    return pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h ? t : null;
   }
 
   function cellIndexAt(pt) {
@@ -572,16 +616,10 @@
   els.canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     const pt = canvasPoint(e);
-    if (state.step === 'texto') {
+    if (isTextStep()) {
       const t = hitText(pt);
-      if (t) {
-        const changed = t.id !== state.selectedId;
-        state.selectedId = t.id;
-        drag = { kind: 'text', t, start: pt, ox: t.x, oy: t.y, moved: false };
-        if (changed) renderPanel();
-        scheduleRender();
-      }
-      // Clicking outside the text does nothing: the text stays selected.
+      if (t) drag = { kind: 'text', t, start: pt, ox: t.x, oy: t.y, moved: false };
+      // Clicking outside the text does nothing.
     } else if (state.step === 'ajustar' && state.mode === 'collage') {
       const i = cellIndexAt(pt);
       if (i >= 0) drag = { kind: 'pan', i, last: pt };
@@ -596,10 +634,12 @@
   els.canvas.addEventListener('pointermove', (e) => {
     const pt = canvasPoint(e);
     if (!drag) {
-      // Cursor hints only.
-      if (state.step === 'texto') els.canvas.style.cursor = hitText(pt) ? 'move' : 'default';
-      else if (state.step === 'ajustar' && state.mode === 'collage') els.canvas.style.cursor = 'grab';
-      else els.canvas.style.cursor = 'default';
+      if (isTextStep()) els.canvas.style.cursor = hitText(pt) ? 'move' : 'default';
+      else if (state.step === 'ajustar' && state.mode === 'collage') {
+        els.canvas.style.cursor = 'grab';
+        const i = cellIndexAt(pt);
+        if (i !== hoverCell) { hoverCell = i; scheduleRender(); }
+      } else els.canvas.style.cursor = 'default';
       return;
     }
     if (drag.kind === 'text') {
@@ -623,13 +663,16 @@
     const wasPan = drag.kind === 'pan';
     if (drag.moved) markDirty();
     drag = null;
-    if (wasPan) renderPanel();
+    if (wasPan) { renderPanel(); scheduleRender(); }
     els.canvas.style.cursor = state.step === 'ajustar' ? 'grab' : 'default';
   }
   els.canvas.addEventListener('pointerup', endDrag);
   els.canvas.addEventListener('pointercancel', endDrag);
+  els.canvas.addEventListener('pointerleave', () => {
+    if (hoverCell !== -1) { hoverCell = -1; scheduleRender(); }
+  });
   els.canvas.addEventListener('dblclick', (e) => {
-    if (state.step !== 'texto') return;
+    if (!isTextStep()) return;
     const t = hitText(canvasPoint(e));
     if (t) editText(t);
   });
@@ -673,8 +716,8 @@
 
   async function askText(title, initial) {
     const r = await modal({
-      title, text: 'Puede escribir varias líneas.', input: initial,
-      buttons: [{ label: 'Cancelar', value: false }, { label: '✓ Listo', value: true, cls: 'primary' }],
+      title, text: 'Puedes escribir varias líneas.', input: initial,
+      buttons: [{ label: 'Cancelar', value: false }, { label: '✓ Aceptar', value: true, cls: 'primary' }],
     });
     if (!r.value) return null;
     const content = r.text.replace(/\s+$/, '').replace(/^(\s*\n)+/, '');
@@ -683,19 +726,13 @@
 
   // ================= Actions =================
   async function addText() {
-    if (state.texts.length >= MAX_TEXTS) return;
-    const content = await askText('Escriba el texto', '');
+    const slot = textSlot();
+    if (slot < 0 || activeText()) return;
+    const content = await askText('Escribe el texto', '');
     if (!content) return;
-    const n = state.texts.length;
-    // Put the new text in whichever free spot is furthest from existing texts.
-    const spots = [0.5, 0.2, 0.8, 0.35, 0.65];
-    const y = n === 0 ? 0.5 : spots.reduce((best, s) => {
-      const d = Math.min(...state.texts.map(o => Math.abs(o.y - s)));
-      return d > best.d ? { s, d } : best;
-    }, { s: 0.5, d: -1 }).s;
-    const t = { id: state.nextId++, content, x: 0.5, y, size: 'l', color: '#ffffff' };
-    state.texts.push(t);
-    state.selectedId = t.id;
+    // Start in the middle of the photo this step is about.
+    const R = 1000, c = cells(R, R)[state.mode === 'collage' ? slot : 0];
+    state.texts.push({ slot, content, x: (c.x + c.w / 2) / R, y: (c.y + c.h / 2) / R, size: 'l', color: '#ffffff' });
     markDirty();
     update();
   }
@@ -703,12 +740,8 @@
   async function editText(t) {
     const content = await askText('Cambiar el texto', t.content);
     if (content === null) return;
-    if (content === '') {
-      state.texts = state.texts.filter(x => x !== t);
-      state.selectedId = null;
-    } else {
-      t.content = content;
-    }
+    if (content === '') state.texts = state.texts.filter(x => x !== t);
+    else t.content = content;
     markDirty();
     update();
   }
@@ -716,7 +749,6 @@
   async function deleteText(t) {
     if (!(await confirmBox('¿Borrar este texto?', `«${t.content.split('\n')[0]}»`, 'Sí, borrar'))) return;
     state.texts = state.texts.filter(x => x !== t);
-    state.selectedId = null;
     markDirty();
     update();
   }
@@ -729,15 +761,14 @@
 
   async function restart() {
     if (hasAnyPhoto() && state.dirty) {
-      if (!(await confirmBox('¿Empezar de nuevo?', 'Se perderán los cambios que no haya guardado.', 'Sí, empezar de nuevo'))) return;
+      if (!(await confirmBox('¿Empezar de nuevo?', 'Se perderán los cambios que no hayas guardado.', 'Sí, empezar de nuevo'))) return;
     }
     reset();
   }
 
   function goTo(step) {
     state.step = step;
-    if (step !== 'texto') state.selectedId = null;
-    else if (!selectedText() && state.texts.length) state.selectedId = state.texts[state.texts.length - 1].id;
+    hoverCell = -1;
     if (step !== 'guardar') state.saved = null;
     update();
   }
@@ -826,21 +857,20 @@
     }
   }
 
-  async function another() {
-    if (state.dirty && !(await confirmBox('¿Hacer otra foto?', 'Esta foto no se ha guardado. Si sigue, se perderá.', 'Sí, hacer otra'))) return;
-    reset();
-  }
-
   // Event delegation for every [data-action] button.
+  let clickGuardUntil = 0;
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-action]');
     if (!b || b.disabled || !document.body.contains(b)) return;
+    if (Date.now() < clickGuardUntil) return; // e.g. second click of a double-click on "Dos fotos juntas"
+
     const a = b.dataset.action;
     const i = b.dataset.i !== undefined ? Number(b.dataset.i) : null;
     const p = i !== null ? state.photos[i] : null;
-    const t = selectedText();
+    const t = activeText();
     switch (a) {
       case 'mode':
+        clickGuardUntil = Date.now() + CLICK_GUARD_MS;
         state.mode = b.dataset.mode;
         goTo('fotos');
         break;
@@ -876,7 +906,6 @@
       case 'size': if (t) { t.size = b.dataset.size; markDirty(); update(); } break;
       case 'color': if (t) { t.color = b.dataset.color; markDirty(); update(); } break;
       case 'save': save(); break;
-      case 'another': another(); break;
     }
   });
 
@@ -886,22 +915,9 @@
     if (f) handleFile(pendingSlot, f);
   });
 
-  // Drag & drop onto photo slots. Prevent the browser from opening dropped files elsewhere.
+  // Photos are chosen only with the button. Ignore files dropped on the window so the browser doesn't open them.
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => e.preventDefault());
-  els.slots.addEventListener('dragover', (e) => {
-    const s = e.target.closest('.slot');
-    els.slots.querySelectorAll('.slot').forEach(x => x.classList.toggle('dragover', x === s));
-  });
-  els.slots.addEventListener('dragleave', (e) => {
-    if (!els.slots.contains(e.relatedTarget)) els.slots.querySelectorAll('.slot').forEach(x => x.classList.remove('dragover'));
-  });
-  els.slots.addEventListener('drop', (e) => {
-    els.slots.querySelectorAll('.slot').forEach(x => x.classList.remove('dragover'));
-    const s = e.target.closest('.slot');
-    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (s && f) handleFile(Number(s.dataset.slot), f);
-  });
 
   window.addEventListener('beforeunload', (e) => {
     if (state.dirty && hasAnyPhoto()) { e.preventDefault(); e.returnValue = ''; }
@@ -913,31 +929,25 @@
   const ICON_H = '<svg width="40" height="28" viewBox="0 0 40 28" aria-hidden="true"><rect x="1" y="1" width="18" height="26" fill="#cfe0f7" stroke="currentColor" stroke-width="2"/><rect x="21" y="1" width="18" height="26" fill="#f7dccf" stroke="currentColor" stroke-width="2"/></svg>';
   const ICON_V = '<svg width="28" height="40" viewBox="0 0 28 40" aria-hidden="true"><rect x="1" y="1" width="26" height="18" fill="#cfe0f7" stroke="currentColor" stroke-width="2"/><rect x="1" y="21" width="26" height="18" fill="#f7dccf" stroke="currentColor" stroke-width="2"/></svg>';
 
-  function renderSteps() {
-    if (state.step === 'inicio') { els.steps.innerHTML = ''; return; }
-    const list = stepsFor(state.mode);
-    const idx = list.indexOf(state.step);
-    els.steps.innerHTML = list.map((k, i) => {
-      const cls = i < idx ? 'done' : i === idx ? 'current' : '';
-      return `<li class="${cls}"${i === idx ? ' aria-current="step"' : ''}><span class="num">${i < idx ? '✓' : i + 1}</span>${STEP_LABEL[k]}</li>`;
-    }).join('<li class="sep" aria-hidden="true">›</li>');
-  }
-
   function renderSlots() {
     const n = photoCount();
     let h = '';
     for (let i = 0; i < n; i++) {
       const p = state.photos[i];
-      const label = n === 2 ? `Foto ${i + 1}` : 'Su foto';
+      const label = n === 2 ? `Foto ${i + 1}` : 'Tu foto';
       h += `<div class="slot" data-slot="${i}"><div class="slot-label">${label}</div>`;
       if (state.loading[i]) {
         h += `<div class="slot-msg">Abriendo la foto…</div>`;
       } else if (p) {
-        h += `<div class="slot-img"><img src="${p.url}" alt="${label}"></div>
-              <button class="btn" data-action="pick" data-slot="${i}">🔄 Cambiar esta foto</button>`;
+        h += `<div class="slot-img">
+                <div class="slot-photo" data-action="pick" data-slot="${i}">
+                  <img src="${p.url}" alt="${label}">
+                  <button class="btn change-btn" data-action="pick" data-slot="${i}">🔄 Cambiar foto</button>
+                </div>
+              </div>`;
       } else {
         h += `<button class="slot-empty" data-action="pick" data-slot="${i}">
-                <span class="plus">＋</span><span>Elegir foto</span><small>o arrástrela aquí</small>
+                <span class="plus">＋</span><span>Elegir foto</span>
               </button>`;
       }
       h += `</div>`;
@@ -955,15 +965,17 @@
     switch (state.step) {
       case 'fotos': {
         h += state.mode === 'collage'
-          ? `<h2>Elija las dos fotos</h2><p>Pulse <b>«Elegir foto»</b> en cada recuadro y busque la foto en su ordenador.</p>`
-          : `<h2>Elija la foto</h2><p>Pulse <b>«Elegir foto»</b> y busque la foto en su ordenador.</p>`;
+          ? `<h2>Elige las dos fotos</h2><p>Pulsa <b>«Elegir foto»</b> en cada recuadro y busca la foto en tu ordenador.</p>`
+          : `<h2>Elige la foto</h2>
+             <button class="btn primary big" data-action="pick" data-slot="0">＋ Elegir foto</button>
+             <p>Se abrirá una ventana para buscar la foto en tu ordenador.</p>`;
         if (state.error) h += `<div class="error" role="alert">${esc(state.error)}</div>`;
-        if (photosReady() && state.mode === 'collage') h += `<p class="hint">Cuando esté listo, pulse <b>«Siguiente»</b>.</p>`;
+        if (photosReady() && state.mode === 'collage') h += `<p class="hint">Cuando tengas las dos fotos, pulsa <b>«Siguiente»</b>.</p>`;
         break;
       }
       case 'ajustar': {
         h += `<h2>Ajustar las fotos</h2>
-              <p class="hint">Arrastre cada foto con el ratón para elegir qué parte se ve.</p>
+              <p class="hint">Pon el ratón sobre una foto y arrástrala para elegir qué parte se ve.</p>
               <div class="grid2">
                 <button class="btn layout-btn ${state.layout === 'horizontal' ? 'selected' : ''}" data-action="layout" data-layout="horizontal">${ICON_H}<span>Lado a lado</span></button>
                 <button class="btn layout-btn ${state.layout === 'vertical' ? 'selected' : ''}" data-action="layout" data-layout="vertical">${ICON_V}<span>Una encima de otra</span></button>
@@ -981,19 +993,17 @@
         });
         break;
       }
-      case 'texto': {
-        const t = selectedText();
-        h += `<h2>Texto</h2>`;
-        if (state.texts.length < MAX_TEXTS) {
-          h += `<button class="btn primary big" data-action="addText">＋ Añadir texto</button>`;
-        }
-        if (!state.texts.length) {
-          h += `<p class="hint">Si no quiere poner texto, pulse <b>«Siguiente»</b>.</p>`;
-        } else if (!t) {
-          h += `<p class="hint">Para cambiar o mover el texto, haga clic sobre él en la foto.</p>`;
-        }
-        if (t) {
-          h += `<p class="hint" style="margin-top:-8px">Arrastre el texto en la foto para moverlo.</p>
+      case 'texto0':
+      case 'texto1': {
+        const t = activeText();
+        h += state.mode === 'collage'
+          ? `<h2 class="h2-small">Texto para la ${photoLabel(textSlot()).toLowerCase()}</h2>`
+          : `<h2>Texto</h2>`;
+        if (!t) {
+          h += `<button class="btn primary big" data-action="addText">＋ Añadir texto</button>
+                <p class="hint">Si no quieres poner texto, pulsa <b>«Siguiente»</b>.</p>`;
+        } else {
+          h += `<p class="hint" style="margin-top:-8px">Arrastra el texto en la foto para moverlo.</p>
                   <div class="grid2">
                     <button class="btn" data-action="editText">✎ Cambiar texto</button>
                     <button class="btn danger" data-action="deleteText">🗑 Borrar</button>
@@ -1012,22 +1022,19 @@
         break;
       }
       case 'guardar': {
-        const { W, H, scaled } = outputSize();
         h += `<h2>Guardar</h2>`;
         const s = state.saved;
         if (s && !s.error) {
           h += s.where === 'picker'
-            ? `<div class="success" role="status">¡Listo! La foto se guardó con el nombre «${esc(s.name)}».</div>`
-            : `<div class="success" role="status">¡Listo! La foto se guardó en la carpeta <b>Descargas</b> con el nombre «${esc(s.name)}».</div>`;
-          h += `<button class="btn primary big" data-action="another">＋ Hacer otra foto</button>
-                <button class="btn wide" data-action="save">💾 Guardarla otra vez</button>`;
+            ? `<div class="success" role="status">La foto se guardó con el nombre «${esc(s.name)}».</div>`
+            : `<div class="success" role="status">La foto se guardó en la carpeta <b>Descargas</b> con el nombre «${esc(s.name)}».</div>`;
+          h += `<button class="btn wide" data-action="save">💾 Guardarla otra vez</button>`;
         } else {
-          if (s && s.error) h += `<div class="error" role="alert">No se pudo guardar la foto. Pruebe otra vez.</div>`;
-          h += `<p>Revise la foto. Si le gusta, pulse <b>«Guardar foto»</b>.</p>
+          if (s && s.error) h += `<div class="error" role="alert">No se pudo guardar la foto. Prueba otra vez.</div>`;
+          h += `<p>Revisa la foto. Si te gusta, pulsa <b>«Guardar foto»</b>.</p>
                 <button class="btn primary big" data-action="save">💾 Guardar foto</button>
-                <p class="hint">Si quiere cambiar algo, pulse <b>«Atrás»</b>.</p>`;
+                <p class="hint">Si quieres cambiar algo, pulsa <b>«Atrás»</b>.</p>`;
         }
-        h += `<p class="hint">Tamaño de la foto: ${fmt(W)} × ${fmt(H)} píxeles.${scaled ? ' (Se ha reducido un poco porque las fotos originales son muy grandes.)' : ''}</p>`;
         break;
       }
     }
@@ -1039,7 +1046,7 @@
     els.home.hidden = !home;
     els.ws.hidden = home;
     els.restart.hidden = home;
-    renderSteps();
+    els.savedOverlay.hidden = true;
     if (home) return;
 
     const showSlots = state.step === 'fotos';
@@ -1048,6 +1055,7 @@
     if (showSlots) renderSlots();
     renderPanel();
 
+    els.savedOverlay.hidden = !(state.step === 'guardar' && state.saved && !state.saved.error);
     els.next.hidden = state.step === 'guardar';
     els.next.disabled = state.step === 'fotos' && !photosReady();
     scheduleRender();

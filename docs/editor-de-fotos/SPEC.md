@@ -21,49 +21,51 @@ Filters, brightness and contrast, freehand cropping of a single photo, stickers,
 
 ## 4. User flow
 
-The screen always shows a large preview and **one panel of controls for the current step**. A step indicator at the top shows where the person is (e.g. `1 Fotos › 2 Ajustar › 3 Texto › 4 Guardar`). They can go back to an earlier step without losing work.
+The screen always shows a large preview and **one panel of controls for the current step**. There is no step indicator (it was removed to keep the screen simple). The person can go back to an earlier step without losing work.
+
+Steps: **single photo** = Fotos → Texto → Guardar. **Collage** = Fotos → Ajustar → Texto (first photo) → Texto (second photo) → Guardar.
 
 ### Step 0 — Inicio
-Two large buttons:
+Two large buttons. For **1 second** after one is clicked, all clicks are ignored, so the second click of a double-click doesn't open the file picker.
 - **"Una foto"**: edit a single photo (add text only).
 - **"Dos fotos juntas"**: make a collage.
 
 ### Step 1 — Elegir fotos
-- One large **"Elegir foto"** button per slot. It opens the system file picker; dragging a file onto the slot also works.
-- Accepts any image the browser can open (JPG, PNG, WebP; HEIC only where the browser supports it, which in practice means Safari). If a file can't be opened, show: *"No se pudo abrir esta foto. Pruebe con otra."*
-- Each loaded photo shows a thumbnail with a **"Cambiar"** button.
-- **Single photo:** as soon as the photo loads, the app goes straight to the Texto step and opens the "Escriba el texto" box. If the person cancels, they stay on the Texto step.
-- **Collage:** **"Siguiente"** becomes active once both photos are loaded.
+- One large **"Elegir foto"** button per slot, which opens the system file picker. Drag and drop is **not** supported, so the only way is to click. For a single photo, the panel also has a big **"Elegir foto"** button.
+- Accepts any image the browser can open (JPG, PNG, WebP; HEIC only where the browser supports it, which in practice means Safari). If a file can't be opened, show: *"No se pudo abrir esta foto. Prueba con otra."*
+- Each loaded photo shows a thumbnail with a **"Cambiar foto"** button always visible on top of the photo, near its bottom edge. Clicking the photo itself also opens the picker.
+- **Single photo:** as soon as the photo loads, the app goes straight to the Texto step and opens the "Escribe el texto" box. If the person cancels, they stay on the Texto step.
+- **Collage:** **"Siguiente"** becomes active once both photos are loaded (hint: *"Cuando tengas las dos fotos, pulsa «Siguiente»"*).
 
 ### Step 2 — Ajustar (collage only; skipped for a single photo)
 - **Layout toggle:** two large picture buttons, **"Lado a lado"** and **"Una encima de otra"**.
 - **"Intercambiar fotos"** button swaps the two photos.
-- **Adjusting the crop:** each photo fills exactly half of the frame. The person drags a photo with the mouse to choose which part is shown. A hint reads *"Arrastre cada foto para elegir qué parte se ve."*
+- **Adjusting the crop:** each photo fills exactly half of the frame. The person drags a photo with the mouse to choose which part is shown. When the mouse is over a photo, that half gets a white outline and a label *"✥ Arrastra para mover la foto"*, or *"Pulsa «Acercar» para poder moverla"* if the photo already fits exactly and can't move.
 - **Per-photo controls:** one compact row of three buttons for each photo: **＋ Acercar**, **− Alejar**, **⟲ Centrar** (resets position and zoom). Zoom can't go below the level where the photo fills its half, so gaps can't appear.
 - **Everything fits without scrolling** on a typical laptop window (checked at 1280×760).
 
-### Step 3 — Texto
-- **One text box only (for now).** The **"Añadir texto"** button is shown only while there's no text. It opens a large text box (multi-line allowed) with **"Listo"** and **"Cancelar"**.
-- The new text appears in the centre of the image. The person can:
+### Step 3 — Texto (one step per photo; every text step is optional)
+- **One text box per text step.** Single photo: one Texto step. Collage: two Texto steps, titled *"Texto para la foto de la izquierda/derecha"* (or *de arriba/de abajo*).
+- The **"Añadir texto"** button is shown only while the step has no text. It opens a large text box (multi-line allowed) with **"Aceptar"** and **"Cancelar"**.
+- The new text starts in the centre of the photo the step is about. It can then be **placed anywhere** on the image, including over the other photo. In each step only that step's text can be dragged or edited; the other text is shown but not interactive. The person can:
   - **Drag** it to place it.
   - Use its controls, which are always visible while a text exists (it is selected automatically and shown with a dashed frame). Clicking outside the text does nothing:
     - **Edit text** ("Cambiar texto")
     - **Size**: 4 large buttons, *Pequeño / Mediano / Grande / Muy grande*
-    - **Colour**: 8 large swatches (white, black, yellow, red, blue, green, pink, orange)
+    - **Colour**: 8 large swatches (white, black, yellow, red, blue, green, brown, fuchsia)
     - **Delete** ("Borrar texto"), with a confirmation
 - Deleting the text brings back the "Añadir texto" button.
 - **Readability:** text always gets an automatic contrasting outline (dark outline on light colours, light outline on dark colours) and a soft shadow, so it stays readable on any photo.
 - **Font:** one bold, highly readable system sans-serif (Helvetica/Arial family). Using a system font keeps the file self-contained and means the preview and the export look the same.
 
 ### Step 4 — Guardar
-- Shows the final preview and one large **"Guardar foto"** button.
-- Saves `foto-AAAA-MM-DD-HHMM.jpg` through the browser's download, which normally lands in **Descargas**. Afterwards: *"¡Listo! La foto se guardó en la carpeta Descargas."*
-- Shows the output size in simple terms, e.g. *"Tamaño: 6000 × 4000 píxeles"*.
-- **"Hacer otra"** returns to the start, asking for confirmation if the work hasn't been saved.
+- Shows the final preview and one large **"Guardar foto"** button. The image size is not shown.
+- Saves `foto-AAAA-MM-DD-HHMM.jpg` (see §9 for the save dialog). Afterwards the panel says where it was saved (*"La foto se guardó en la carpeta Descargas con el nombre…"*), with a smaller **"Guardarla otra vez"** button.
+- **After saving, the photo is dimmed** and a box on top of it shows *"✓ Foto guardada"* and a big **"Empezar de nuevo"** button, so it's clear this photo is done. There is no separate "Hacer otra foto" button.
 
 ### Always available
 - **"Atrás"** on every step after Inicio.
-- **"Empezar de nuevo"**, with the confirmation *"¿Seguro? Se perderán los cambios."*
+- **"Empezar de nuevo"** (top right) returns to the start screen, asking for confirmation only if there are unsaved changes.
 - If the person tries to close the tab with unsaved work, the browser shows its standard warning.
 
 ## 5. Image rules
@@ -83,11 +85,11 @@ Output = the photo at its **native pixel size**, not cropped or resized, with th
 - For each photo, compute the largest cell it can fill at zoom 1 **without upscaling** (its native crop size at the cell's aspect ratio).
 - **Output cell size = the larger of the two.** The higher-resolution photo keeps all of its detail and the smaller one is scaled up to match. The result can't exceed what the source photos provide, which is the limitation you said was acceptable.
 - Output size: side by side = `2·cellW × cellH`; stacked = `cellW × 2·cellH`.
-- **Safety cap:** if the output would exceed **16,384 px on a side** or **~50 megapixels** in total (browser canvas and memory limits), it is scaled down proportionally to fit. This only happens with very large originals, and the Guardar step then mentions it.
+- **Safety cap:** if the output would exceed **16,384 px on a side** or **~50 megapixels** in total (browser canvas and memory limits), it is scaled down proportionally to fit. This only happens with very large originals.
 - Zooming in beyond 1× doesn't change the output size; the zoomed area is scaled up to fill the cell.
 
 ### 5.5 Text geometry
-- Text position is stored **relative to the output image** (centre point, as fractions 0–1 of width and height).
+- Text position is stored **relative to the whole output image** (centre point, as fractions 0–1 of width and height). Each text also records which text step it belongs to (`slot` 0 or 1); it is not tied to a photo's half.
 - Text size is stored as a **fraction of the output image's shorter side**: Pequeño 4%, Mediano 7%, Grande 11%, Muy grande 16%. Line height is 1.2×.
 - Outline width ≈ 12% of the font size. Shadow blur ≈ 8% of the font size.
 - Text may extend past the image edges; whatever falls outside is cut off. While dragging, the text's centre is kept inside the image.
@@ -102,9 +104,10 @@ Output = the photo at its **native pixel size**, not cropped or resized, with th
 
 - Base font size **20 px**, buttons **at least 56 px tall** with an icon **and** a word (never an icon alone).
 - High contrast with a light background, and one accent colour for the main action of each step.
-- No hover-only features, double-clicks, right-clicks or keyboard shortcuts are required. Everything works with a single click or drag.
+- No hover-only features, double-clicks, right-clicks or keyboard shortcuts are required. Everything works with a single click or drag. (The Ajustar hover label is an extra hint; the panel also explains dragging.)
 - Large drag targets: the whole photo half, and the whole text block plus padding.
-- Plain, polite language (formal *usted*) with no technical words (no "canvas", "resolución", "exportar", "píxel" outside the size note).
+- Plain, friendly language (informal *tú*) with no technical words (no "canvas", "resolución", "exportar", "píxel").
+- **Gender-neutral wording:** no adjectives that agree with the reader's gender (e.g. no *"listo/lista"*; use *"Cuando tengas las dos fotos…"*, *"Aceptar"*, *"Foto guardada"*).
 - Errors are explained in a sentence and say what to do next.
 - Layout adapts to the window size. The preview always fits the available space.
 
@@ -115,11 +118,11 @@ Output = the photo at its **native pixel size**, not cropped or resized, with th
   ```js
   state = {
     mode: 'single' | 'collage',
-    step: 0..4,
+    step: 'inicio' | 'fotos' | 'ajustar' | 'texto0' | 'texto1' | 'guardar',
     layout: 'horizontal' | 'vertical',
     photos: [{ bitmap, w, h, zoom, panX, panY }, ...], // pan as fractions
-    texts:  [{ id, content, x, y, size, color }],
-    selectedTextId, dirty
+    texts:  [{ slot, content, x, y, size, color }], // at most one per text step
+    dirty, saved
   }
   ```
 - **One render function**, `render(ctx, outW, outH, {forExport})`, draws photos and text for a given target size. The on-screen preview calls it with the display size (multiplied by `devicePixelRatio`), and export calls it with the full output size. This guarantees the saved file matches the preview.
