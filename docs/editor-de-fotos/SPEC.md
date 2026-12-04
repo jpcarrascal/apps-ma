@@ -92,7 +92,7 @@ Output = the photo at its **native pixel size**, not cropped or resized, with th
 - Text position is stored **relative to the whole output image** (centre point, as fractions 0–1 of width and height). Each text also records which text step it belongs to (`slot` 0 or 1); it is not tied to a photo's half.
 - Text size is stored as a **fraction of the output image's shorter side**: Pequeño 4%, Mediano 7%, Grande 11%, Muy grande 16%. Line height is 1.2×.
 - Outline width ≈ 12% of the font size. Shadow blur ≈ 8% of the font size.
-- Text may extend past the image edges; whatever falls outside is cut off. While dragging, the text's centre is kept inside the image.
+- If the widest line would be wider than 94% of the image, the text is shrunk to fit (all modes). Text can still extend past the top/bottom or the sides when dragged there; whatever falls outside is cut off. While dragging, the text's centre is kept inside the image.
 
 ### 5.6 Export
 - Rendered on an offscreen canvas at full output resolution.
@@ -145,3 +145,32 @@ Output = the photo at its **native pixel size**, not cropped or resized, with th
 2. **JPEG quality: 0.95.**
 3. **Saving: "Guardar como".** Where the browser supports `window.showSaveFilePicker` (Chrome, Edge), the standard macOS save dialog opens with the dated name pre-filled, so the person picks the folder and name. Safari has no such API, so it falls back to the normal download (to *Descargas*, unless Safari is set to "Preguntar para cada descarga", in which case Safari shows its own dialog). The dialog is opened *before* the image is rendered, so the click still counts as a user gesture. If the person cancels the dialog, nothing happens.
 4. **Size cap** (§5.4) set to **50 megapixels**, a safer limit for Safari's canvas memory.
+
+## 10. Mode "Varias fotos" (scattered prints collage)
+
+A third option on the start screen, **"Varias fotos"**. It makes a collage that looks like printed photos dropped on a table: each photo has a thin white border, is slightly tilted, and they overlap to fill the canvas.
+
+### Decisions
+- **Canvas:** fixed portrait, **3:4**, saved at **3000 × 4000 px**. (Each photo is only a part of the canvas, so the "as large as the photos allow" rule from the other modes doesn't apply.)
+- **Background:** black.
+- **Photos:** 2 to 12.
+- **Control:** automatic layout plus a **"🔀 Otra distribución"** button that tries a new random layout. No dragging of individual photos (for now).
+- **Text:** one text box, same as the single-photo mode.
+
+### Flow
+Fotos → Distribución → Texto → Guardar.
+
+1. **Fotos:** the stage shows a grid of thumbnails, each with an always-visible **"✕ Quitar"** button, plus a **"＋ Añadir fotos"** tile while there are fewer than 12. The panel has a big **"＋ Añadir fotos"** button, a count (*"Tienes 5 de 12 fotos"*), and a note that several can be chosen at once (⌘-click in the file window). If more files are picked than fit, only the first ones are added and a message says so. Photos that can't be opened are skipped, with a message. **"Siguiente"** is active once there are at least 2 photos.
+2. **Distribución:** shows the collage and a big **"🔀 Otra distribución"** button. A hint says that photos can be added or removed with **"Atrás"**. Adding or removing photos creates a new layout.
+3. **Texto** and **Guardar:** same as the other modes.
+
+### Layout algorithm
+Positions and sizes are stored in canvas units (width = 1, height = 4/3), so the preview and the saved file match.
+
+1. **Grid with a little random offset:** choose a number of rows/columns that suits a portrait canvas (`cols ≈ round(sqrt(n · 3/4))`) and spread the photos evenly across the rows, in random order. Each photo gets a cell.
+2. **Each print:** keeps its photo's shape (no cropping). It is sized **by area** (the cell's area × a random 1.0–1.2, so neighbours overlap only a little and tall and wide photos get similar space), but never wider or taller than 92% of the canvas. It is centred near the cell centre with ±12% random offset, with at most about a quarter of the print hanging off an edge. It is rotated by a random 2°–9°, either way, so no print looks straight. The white border is 3% of the photo's shorter side, and a soft shadow separates overlapping prints.
+3. **Random drawing order.**
+4. **Pick the best of 80 random candidates**, scored on a 30 × 40 grid of sample points: `coverage of the canvas + 1.2 × (smallest visible fraction of any photo) + 0.6 × (average visible fraction)`. Visibility is weighted above coverage: little overlap matters more than filling every corner, so some black background may show.
+5. Prints may go past the canvas edges and are cut off there, which helps fill the corners.
+
+"🔀 Otra distribución" just runs this again.
