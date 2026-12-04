@@ -151,7 +151,7 @@ Output = the photo at its **native pixel size**, not cropped or resized, with th
 A third option on the start screen, **"Varias fotos"**. It makes a collage that looks like printed photos dropped on a table: each photo has a thin white border, is slightly tilted, and they overlap to fill the canvas.
 
 ### Decisions
-- **Canvas:** fixed portrait, **3:4**, saved at **3000 × 4000 px**. (Each photo is only a part of the canvas, so the "as large as the photos allow" rule from the other modes doesn't apply.)
+- **Canvas:** **portrait 3:4 (3000 × 4000)** or **square (3600 × 3600)**, chosen automatically for the best fit, with portrait preferred. (Each photo is only a part of the canvas, so the "as large as the photos allow" rule from the other modes doesn't apply.)
 - **Background:** black.
 - **Photos:** 2 to 12.
 - **Control:** automatic layout plus a **"🔀 Otra distribución"** button that tries a new random layout. No dragging of individual photos (for now).
@@ -165,12 +165,12 @@ Fotos → Distribución → Texto → Guardar.
 3. **Texto** and **Guardar:** same as the other modes.
 
 ### Layout algorithm
-Positions and sizes are stored in canvas units (width = 1, height = 4/3), so the preview and the saved file match.
+Goal: fill the canvas with **little or no overlap**. (An earlier version scattered oversized prints at random; that overlapped too much.)
 
-1. **Grid with a little random offset:** choose a number of rows/columns that suits a portrait canvas (`cols ≈ round(sqrt(n · 3/4))`) and spread the photos evenly across the rows, in random order. Each photo gets a cell.
-2. **Each print:** keeps its photo's shape (no cropping). It is sized **by area** (the cell's area × a random 1.0–1.2, so neighbours overlap only a little and tall and wide photos get similar space), but never wider or taller than 92% of the canvas. It is centred near the cell centre with ±12% random offset, with at most about a quarter of the print hanging off an edge. It is rotated by a random 2°–9°, either way, so no print looks straight. The white border is 3% of the photo's shorter side, and a soft shadow separates overlapping prints.
-3. **Random drawing order.**
-4. **Pick the best of 80 random candidates**, scored on a 30 × 40 grid of sample points: `coverage of the canvas + 1.2 × (smallest visible fraction of any photo) + 0.6 × (average visible fraction)`. Visibility is weighted above coverage: little overlap matters more than filling every corner, so some black background may show.
-5. Prints may go past the canvas edges and are cut off there, which helps fill the corners.
+1. **Tile the canvas exactly** with rows or columns of photos, like Google Photos galleries. In a row, all photos share one height and their widths add up to the canvas width (columns work the same way with the axes swapped). Rows are then stretched to the canvas height. This changes every cell's shape by the same factor `m`, and `|ln m|` measures how much cropping or black space that costs.
+2. **Search:** for each canvas shape, try 400 random arrangements (photo order, rows vs columns, where the rows break). Cost = `|ln m| + 0.45 · ln(largest cell / smallest cell) + canvas bias` (square +0.06, so portrait is preferred). The bias stops one photo from becoming huge and another tiny.
+3. **Variety:** pick at random among the near-best arrangements (within 0.04 of the best cost), so "Otra distribución" gives a different result each time.
+4. **Cell → print:** leave a small black margin (1.2% of the canvas width). The print takes the shape closest to its cell's that needs **at most 12% cropping** of the photo (centred crop); any remaining mismatch becomes black space. Rotate it by a random 1.5°–5° either way. Scale it so the tilted print, white border included, fits inside its own cell, then enlarge it by up to 6% at random, so corners may just touch. Nudge it a little within any free space.
+5. **Random drawing order**, and the white border (3%) and soft shadow as before.
 
 "🔀 Otra distribución" just runs this again.

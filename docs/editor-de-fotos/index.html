@@ -323,8 +323,9 @@
   const ZOOM_STEP = 1.25;
   const JPEG_QUALITY = 0.95;
   const PILE_MIN = 2, PILE_MAX = 12;           // "Varias fotos" mode
-  const PILE_W = 3000, PILE_H = 4000;          // fixed portrait output
-  const PILE_TRIES = 80;                        // random layouts tried; the best one is kept
+  // Canvas shapes the layout may use; portrait is preferred (square costs a small `bias`).
+  const PILE_CANVASES = [{ W: 3000, H: 4000, bias: 0 }, { W: 3600, H: 3600, bias: 0.06 }];
+  const PILE_TRIES = 400;                       // random arrangements tried per canvas shape
   const CLICK_GUARD_MS = 1000; // ignore clicks right after choosing a mode (double-click protection)
 
   // ================= Elements =================
@@ -347,7 +348,7 @@
       photos: [null, null],
       loading: [false, false],
       pileLoading: 0,        // photos still opening (Varias fotos)
-      pile: null,            // layout for Varias fotos: [{ idx, cx, cy, w, h, rot }] in canvas units (width 1)
+      pile: null,            // Varias fotos layout: { canvas, items: [{ idx, cx, cy, w, h, rot, crop }] }, units = canvas width
       error: '',
       texts: [],             // at most one per text step: { slot: 0|1, content, x, y, size, color }
       dirty: false,
@@ -469,81 +470,106 @@
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
-  const PILE_ASPECT = PILE_H / PILE_W;          // canvas height in units (width = 1)
   const pileBorder = (it) => 0.03 * Math.min(it.w, it.h);
 
-  // One random layout: photos on a jittered grid, oversized so they overlap, slightly tilted.
-  function pileCandidate() {
-    const n = state.photos.length, W = 1, H = PILE_ASPECT;
-    const cols = Math.max(1, Math.round(Math.sqrt(n * W / H)));
-    const rows = Math.ceil(n / cols);
-    // Spread photos evenly across rows; the rows that get one extra are chosen at random.
-    const base = Math.floor(n / rows), extra = n % rows;
-    const rowCounts = shuffled([...Array(rows)].map((_, r) => base + (r < extra ? 1 : 0)));
-    const order = shuffled([...Array(n).keys()]);
-    const items = [];
-    let k = 0;
-    rowCounts.forEach((count, r) => {
-      const cw = W / count, ch = H / rows;
-      for (let c = 0; c < count; c++) {
-        const idx = order[k++], p = state.photos[idx], a = p.w / p.h;
-        // Size by area (so tall and wide photos get similar space), oversized so neighbours overlap.
-        const area = cw * ch * rand(1.0, 1.2);
-        let w = Math.sqrt(area * a), h = Math.sqrt(area / a);
-        // Never wider/taller than 92% of the canvas.
-        const fit = Math.min(1, 0.92 * W / w, 0.92 * H / h);
-        w *= fit; h *= fit;
-        // Centre near the cell centre, but at most ~a quarter of the print may hang off an edge.
-        const cx = clamp((c + 0.5) * cw + rand(-0.12, 0.12) * cw, w * 0.25, W - w * 0.25);
-        const cy = clamp((r + 0.5) * ch + rand(-0.12, 0.12) * ch, h * 0.25, H - h * 0.25);
-        // Always a little tilted: 2°–9° either way.
-        const rot = (Math.random() < 0.5 ? -1 : 1) * rand(2, 9) * Math.PI / 180;
-        items.push({ idx, w, h, cx, cy, rot });
-      }
-    });
-    return shuffled(items); // random drawing order
+  // Split `order` into `groups` consecutive non-empty runs, with random break points.
+  function randomGroups(order, groups) {
+    const cuts = shuffled([...Array(order.length - 1).keys()].map(i => i + 1)).slice(0, groups - 1).sort((a, b) => a - b);
+    const out = [];
+    let prev = 0;
+    for (const c of [...cuts, order.length]) { out.push(order.slice(prev, c)); prev = c; }
+    return out;
   }
 
-  // Score = canvas coverage + 1.2 × smallest visible share of any photo + 0.6 × average visible share.
-  function pileScore(items) {
-    const NX = 30, NY = 40, H = PILE_ASPECT;
-    const inside = new Array(items.length).fill(0), visible = new Array(items.length).fill(0);
-    const geo = items.map(it => {
-      const b = pileBorder(it);
-      return { cx: it.cx, cy: it.cy, hw: it.w / 2 + b, hh: it.h / 2 + b, cos: Math.cos(it.rot), sin: Math.sin(it.rot) };
-    });
-    let covered = 0;
-    for (let yi = 0; yi < NY; yi++) {
-      const y = (yi + 0.5) / NY * H;
-      for (let xi = 0; xi < NX; xi++) {
-        const x = (xi + 0.5) / NX;
-        let top = -1;
-        for (let i = 0; i < geo.length; i++) {
-          const g = geo[i], dx = x - g.cx, dy = y - g.cy;
-          const u = dx * g.cos + dy * g.sin, v = -dx * g.sin + dy * g.cos;
-          if (Math.abs(u) <= g.hw && Math.abs(v) <= g.hh) { inside[i]++; top = i; }
-        }
-        if (top >= 0) { covered++; visible[top]++; }
-      }
+  // Tile the canvas exactly with rows (or columns) of photos, Google-Photos style:
+  // in a row, photos share one height and their widths add up to the canvas width.
+  // The rows are then stretched to the canvas height, which changes every cell's shape by the
+  // same factor `m`; |ln m| measures how much cropping (or black space) that needs.
+  function tile(groups, as, H, byRows) {
+    const cells = [];
+    if (byRows) {
+      const hs = groups.map(g => 1 / g.reduce((t, i) => t + as[i], 0));   // natural row heights for width 1
+      const T = hs.reduce((a, b) => a + b, 0), k = H / T;
+      let y = 0;
+      groups.forEach((g, r) => {
+        const rh = hs[r] * k;
+        let x = 0;
+        for (const i of g) { const w = as[i] * hs[r]; cells.push({ idx: i, x, y, w, h: rh }); x += w; }
+        y += rh;
+      });
+      return { cells, m: T / H };
     }
-    const vis = inside.map((n, i) => n ? visible[i] / n : 0);
-    const minVis = Math.min(...vis), meanVis = vis.reduce((a, b) => a + b, 0) / vis.length;
-    return covered / (NX * NY) + 1.2 * minVis + 0.6 * meanVis;
+    const ws = groups.map(g => H / g.reduce((t, i) => t + 1 / as[i], 0)); // natural column widths for height H
+    const T = ws.reduce((a, b) => a + b, 0), k = 1 / T;
+    let x = 0;
+    groups.forEach((g, c) => {
+      const cw = ws[c] * k;
+      let y = 0;
+      for (const i of g) { const h = ws[c] / as[i]; cells.push({ idx: i, x, y, w: cw, h }); y += h; }
+      x += cw;
+    });
+    return { cells, m: T };
+  }
+
+  // Turn a cell into a tilted print with a white border that fits inside the cell.
+  function cellToPrint(c, a) {
+    const gap = 0.012;                                   // black space around each print (canvas widths)
+    const bw = c.w - 2 * gap, bh = c.h - 2 * gap;
+    const ca = bw / bh;
+    // Print shape: as close to the cell's shape as allowed by cropping at most 12% of the photo.
+    const pa = clamp(ca, a * 0.88, a / 0.88);
+    const crop = pa > a
+      ? { x: 0, w: 1, h: a / pa, y: (1 - a / pa) / 2 }   // wider print: crop top and bottom
+      : { y: 0, h: 1, w: pa / a, x: (1 - pa / a) / 2 };  // taller print: crop the sides
+    const rot = (Math.random() < 0.5 ? -1 : 1) * rand(1.5, 5) * Math.PI / 180;
+    // Size for a photo 1 wide, then scale so the tilted print (with border) fits in the cell.
+    const w1 = 1, h1 = 1 / pa, b1 = 0.03 * Math.min(w1, h1);
+    const ow = w1 + 2 * b1, oh = h1 + 2 * b1, cos = Math.abs(Math.cos(rot)), sin = Math.abs(Math.sin(rot));
+    const bbw = ow * cos + oh * sin, bbh = ow * sin + oh * cos;
+    const sc = Math.min(bw / bbw, bh / bbh) * rand(1.0, 1.06); // up to 6% larger: corners may just touch
+    const slackX = Math.max(0, bw - bbw * sc) / 2, slackY = Math.max(0, bh - bbh * sc) / 2;
+    return {
+      idx: c.idx, rot, crop,
+      w: w1 * sc, h: h1 * sc,
+      cx: c.x + c.w / 2 + rand(-1, 1) * slackX * 0.6,
+      cy: c.y + c.h / 2 + rand(-1, 1) * slackY * 0.6,
+    };
   }
 
   function makePileLayout() {
-    let best = null, bestScore = -Infinity;
-    for (let t = 0; t < PILE_TRIES; t++) {
-      const c = pileCandidate(), sc = pileScore(c);
-      if (sc > bestScore) { best = c; bestScore = sc; }
+    const as = state.photos.map(p => p.w / p.h);
+    const n = as.length;
+    const cands = [];
+    for (const canvas of PILE_CANVASES) {
+      const H = canvas.H / canvas.W;
+      for (let t = 0; t < PILE_TRIES; t++) {
+        const order = shuffled([...Array(n).keys()]);
+        const byRows = Math.random() < 0.5;
+        const groups = randomGroups(order, 1 + Math.floor(Math.random() * n));
+        const { cells, m } = tile(groups, as, H, byRows);
+        const areas = cells.map(c => c.w * c.h);
+        const cost = Math.abs(Math.log(m))                                    // shape mismatch
+          + 0.45 * Math.log(Math.max(...areas) / Math.min(...areas))          // very unequal sizes
+          + canvas.bias;                                                       // prefer portrait
+        cands.push({ canvas, cells, cost });
+      }
     }
-    state.pile = best;
+    // Pick at random among the near-best, so "Otra distribución" gives variety.
+    cands.sort((a, b) => a.cost - b.cost);
+    const pool = cands.filter(c => c.cost <= cands[0].cost + 0.04).slice(0, 25);
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    state.pile = {
+      canvas: pick.canvas,
+      items: shuffled(pick.cells.map(c => cellToPrint(c, as[c.idx]))), // random drawing order
+    };
   }
 
   function drawPile(ctx, W, forExport) {
     if (!state.pile) makePileLayout();
-    for (const it of state.pile) {
+    for (const it of state.pile.items) {
       const p = state.photos[it.idx];
+      const src = forExport ? p.img : p.small;
+      const sw = src === p.img ? p.w : src.width, sh = src === p.img ? p.h : src.height;
       const w = it.w * W, h = it.h * W, b = pileBorder(it) * W;
       ctx.save();
       ctx.translate(it.cx * W, it.cy * W);
@@ -555,7 +581,7 @@
       ctx.shadowColor = 'transparent';
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(forExport ? p.img : p.small, -w / 2, -h / 2, w, h);
+      ctx.drawImage(src, it.crop.x * sw, it.crop.y * sh, it.crop.w * sw, it.crop.h * sh, -w / 2, -h / 2, w, h);
       ctx.restore();
     }
   }
@@ -568,7 +594,10 @@
 
   // Full-resolution output size.
   function outputSize() {
-    if (state.mode === 'pile') return { W: PILE_W, H: PILE_H, scaled: false };
+    if (state.mode === 'pile') {
+      if (!state.pile) makePileLayout();
+      return { W: state.pile.canvas.W, H: state.pile.canvas.H, scaled: false };
+    }
     if (state.mode !== 'collage') {
       const p = state.photos[0];
       const s = Math.min(1, MAX_SIDE / Math.max(p.w, p.h), Math.sqrt(MAX_AREA / (p.w * p.h)));
