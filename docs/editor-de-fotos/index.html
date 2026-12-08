@@ -116,12 +116,18 @@
   .success { background: var(--ok-bg); color: var(--ok-ink); border-radius: 12px; padding: 16px; font-weight: 600; font-size: 22px; }
   .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
   .swatch {
-    height: 50px; border-radius: 12px; cursor: pointer;
+    height: 46px; border-radius: 12px; cursor: pointer;
     border: 2px solid #8a857c;
     display: grid; place-items: center; font-size: 28px; font-weight: 900;
   }
   .swatch.selected { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--accent); }
   .size-sample { font-weight: 800; line-height: 1; }
+  .font-sample { font-weight: 700; font-size: 26px; line-height: 1; }
+  .size-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .size-btn { flex-direction: column; gap: 2px; min-height: 72px; padding: 4px 2px; font-size: 16px; line-height: 1.1; }
+  .size-btn .size-sample { height: 36px; display: flex; align-items: flex-end; }
+  .btn.tight { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+  .panel-body.text-panel { gap: 14px; }
 
   /* ---------- Photo slots ---------- */
   .slots { display: flex; gap: 24px; width: 100%; height: 100%; padding: 32px; }
@@ -315,6 +321,13 @@
     { v: '#7a4a24', n: 'Marrón' },  { v: '#d6249f', n: 'Fucsia' },
   ];
   const FONT_FAMILY = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+  // Fonts for the text on the photo. Both are installed on every Mac (other systems fall back).
+  // `outline` = outline width as a fraction of the font size (thinner for the handwritten font).
+  const FONTS = {
+    sans:   { label: 'Normal', family: FONT_FAMILY,                 outline: 0.16 },
+    script: { label: 'A mano', family: '"Bradley Hand", cursive',  outline: 0.11 },
+  };
+  const fontOf = (t) => FONTS[t.font] || FONTS.sans;
   const LINE_HEIGHT = 1.2;
   const MAX_SIDE = 16384;
   const MAX_AREA = 50e6;
@@ -373,7 +386,7 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sizeFrac = (key) => (SIZES.find(s => s.key === key) || SIZES[2]).frac;
-  const fontStr = (px) => `bold ${px}px ${FONT_FAMILY}`;
+  const fontStr = (px, font = FONTS.sans) => `bold ${px}px ${font.family}`;
   function isLight(hex) {
     const n = parseInt(hex.slice(1), 16);
     const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
@@ -652,12 +665,12 @@
 
   function textMetrics(ctx, t, W, H) {
     let fs = Math.max(1, sizeFrac(t.size) * Math.min(W, H));
-    ctx.font = fontStr(fs);
+    ctx.font = fontStr(fs, fontOf(t));
     const lines = t.content.split('\n');
     let width = Math.max(1, ...lines.map(l => ctx.measureText(l).width));
     // Shrink the text if its widest line wouldn't fit in 94% of the image width.
     const maxW = 0.94 * W;
-    if (width > maxW) { fs *= maxW / width; width = maxW; ctx.font = fontStr(fs); }
+    if (width > maxW) { fs *= maxW / width; width = maxW; ctx.font = fontStr(fs, fontOf(t)); }
     const lh = fs * LINE_HEIGHT;
     const height = lines.length * lh;
     return { fs, lines, lh, width, height, cx: t.x * W, cy: t.y * H };
@@ -666,7 +679,7 @@
   function drawText(ctx, t, W, H) {
     const m = textMetrics(ctx, t, W, H);
     ctx.save();
-    ctx.font = fontStr(m.fs);
+    ctx.font = fontStr(m.fs, fontOf(t));
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -680,7 +693,7 @@
       ctx.shadowBlur = m.fs * 0.08;
       ctx.shadowOffsetY = m.fs * 0.03;
       ctx.strokeStyle = outline;
-      ctx.lineWidth = m.fs * 0.16;
+      ctx.lineWidth = m.fs * fontOf(t).outline;
       ctx.strokeText(line, m.cx, y);
       ctx.restore();
       ctx.fillStyle = t.color;
@@ -926,7 +939,7 @@
     if (!content) return;
     // Start in the middle of the photo this step is about.
     const R = 1000, c = cells(R, R)[state.mode === 'collage' ? slot : 0];
-    state.texts.push({ slot, content, x: (c.x + c.w / 2) / R, y: (c.y + c.h / 2) / R, size: 'l', color: '#ffffff' });
+    state.texts.push({ slot, content, x: (c.x + c.w / 2) / R, y: (c.y + c.h / 2) / R, size: 'l', color: '#ffffff', font: 'sans' });
     markDirty();
     update();
   }
@@ -1101,6 +1114,7 @@
       case 'deleteText': if (t) deleteText(t); break;
       case 'size': if (t) { t.size = b.dataset.size; markDirty(); update(); } break;
       case 'color': if (t) { t.color = b.dataset.color; markDirty(); update(); } break;
+      case 'font': if (t) { t.font = b.dataset.font; markDirty(); update(); } break;
       case 'save': save(); break;
       case 'remove':
         if (p) {
@@ -1248,12 +1262,17 @@
         } else {
           h += `<p class="hint" style="margin-top:-8px">Arrastra el texto en la foto para moverlo.</p>
                   <div class="grid2">
-                    <button class="btn" data-action="editText">✎ Cambiar texto</button>
-                    <button class="btn danger" data-action="deleteText">🗑 Borrar</button>
+                    <button class="btn tight" data-action="editText">✎ Cambiar texto</button>
+                    <button class="btn danger tight" data-action="deleteText">🗑 Borrar</button>
+                  </div>
+                  <div class="group"><div class="group-title">Letra</div>
+                    <div class="grid2">
+                      ${Object.entries(FONTS).map(([k, f]) => `<button class="btn ${(t.font || 'sans') === k ? 'selected' : ''}" data-action="font" data-font="${k}"><span class="font-sample" style="font-family:${esc(f.family)}">Aa</span>${f.label}</button>`).join('')}
+                    </div>
                   </div>
                   <div class="group"><div class="group-title">Tamaño</div>
-                    <div class="grid2">
-                      ${SIZES.map(s => `<button class="btn ${t.size === s.key ? 'selected' : ''}" data-action="size" data-size="${s.key}"><span class="size-sample" style="font-size:${s.sample}px">A</span>${s.label}</button>`).join('')}
+                    <div class="size-row">
+                      ${SIZES.map(s => `<button class="btn size-btn ${t.size === s.key ? 'selected' : ''}" data-action="size" data-size="${s.key}"><span class="size-sample" style="font-size:${s.sample}px">A</span>${s.label}</button>`).join('')}
                     </div>
                   </div>
                   <div class="group"><div class="group-title">Color</div>
@@ -1282,6 +1301,7 @@
       }
     }
     els.panel.innerHTML = h;
+    els.panel.classList.toggle('text-panel', isTextStep());
   }
 
   function update() {

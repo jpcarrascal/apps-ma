@@ -51,12 +51,13 @@ Two large buttons. For **1 second** after one is clicked, all clicks are ignored
   - **Drag** it to place it.
   - Use its controls, which are always visible while a text exists (it is selected automatically and shown with a dashed frame). Clicking outside the text does nothing:
     - **Edit text** ("Cambiar texto")
-    - **Size**: 4 large buttons, *Pequeño / Mediano / Grande / Muy grande*
+    - **Font** ("Letra"): 2 buttons, **Normal** (Helvetica Neue Bold, the default) and **A mano** (Bradley Hand Bold, handwritten). Each button shows "Aa" in its font.
+    - **Size**: 4 buttons in one row, *Pequeño / Mediano / Grande / Muy grande*
     - **Colour**: 8 large swatches (white, black, yellow, red, blue, green, brown, fuchsia)
     - **Delete** ("Borrar texto"), with a confirmation
 - Deleting the text brings back the "Añadir texto" button.
 - **Readability:** text always gets an automatic contrasting outline (dark outline on light colours, light outline on dark colours) and a soft shadow, so it stays readable on any photo.
-- **Font:** one bold, highly readable system sans-serif (Helvetica/Arial family). Using a system font keeps the file self-contained and means the preview and the export look the same.
+- **Fonts:** only fonts installed on every Mac, so the file stays self-contained and the preview and the saved file look the same: Helvetica Neue Bold (falls back to Helvetica or Arial) and Bradley Hand Bold (falls back to the generic `cursive`). The outline is thinner for Bradley Hand (11% of the font size instead of 16%) so its strokes stay clean.
 
 ### Step 4 — Guardar
 - Shows the final preview and one large **"Guardar foto"** button. The image size is not shown.
@@ -91,7 +92,7 @@ Output = the photo at its **native pixel size**, not cropped or resized, with th
 ### 5.5 Text geometry
 - Text position is stored **relative to the whole output image** (centre point, as fractions 0–1 of width and height). Each text also records which text step it belongs to (`slot` 0 or 1); it is not tied to a photo's half.
 - Text size is stored as a **fraction of the output image's shorter side**: Pequeño 4%, Mediano 7%, Grande 11%, Muy grande 16%. Line height is 1.2×.
-- Outline width ≈ 12% of the font size. Shadow blur ≈ 8% of the font size.
+- Outline width = 16% of the font size (11% for Bradley Hand), drawn centred on the letter edges. Shadow blur ≈ 8% of the font size.
 - If the widest line would be wider than 94% of the image, the text is shrunk to fit (all modes). Text can still extend past the top/bottom or the sides when dragged there; whatever falls outside is cut off. While dragging, the text's centre is kept inside the image.
 
 ### 5.6 Export
@@ -121,7 +122,7 @@ Output = the photo at its **native pixel size**, not cropped or resized, with th
     step: 'inicio' | 'fotos' | 'ajustar' | 'texto0' | 'texto1' | 'guardar',
     layout: 'horizontal' | 'vertical',
     photos: [{ bitmap, w, h, zoom, panX, panY }, ...], // pan as fractions
-    texts:  [{ slot, content, x, y, size, color }], // at most one per text step
+    texts:  [{ slot, content, x, y, size, color, font: 'sans' | 'script' }], // at most one per text step
     dirty, saved
   }
   ```
