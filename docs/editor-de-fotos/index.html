@@ -385,7 +385,7 @@
   // ================= Helpers =================
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const TEXT_BOX_W = 0.90; // text wraps within, and its box spans, 90% of the image width
+  const TEXT_BOX_W = 0.95; // text wraps within, and its box spans, 95% of the image width
   const sizeFrac = (key) => (SIZES.find(s => s.key === key) || SIZES[2]).frac;
   const fontStr = (px, font = FONTS.sans) => `bold ${px}px ${font.family}`;
   function isLight(hex) {
@@ -684,7 +684,7 @@
   function textMetrics(ctx, t, W, H) {
     let fs = Math.max(1, sizeFrac(t.size) * Math.min(W, H));
     ctx.font = fontStr(fs, fontOf(t));
-    // Wrap to a fixed 90% of the image width so the chosen size is kept.
+    // Wrap to a fixed 95% of the image width so the chosen size is kept.
     const maxW = TEXT_BOX_W * W;
     const lines = wrapLines(ctx, t.content, maxW);
     let width = Math.max(1, ...lines.map(l => ctx.measureText(l).width));
@@ -813,7 +813,7 @@
   function textBox(t) {
     const m = textMetrics(pctx, t, view.pw, view.ph);
     const pad = Math.max(m.fs * 0.3, 14 * view.dpr);
-    // Always the full wrapping width (90% of the image), never fitted to the words.
+    // Always the full wrapping width (95% of the image), never fitted to the words.
     return { x: m.cx - m.boxW / 2, y: m.cy - m.height / 2 - pad, w: m.boxW, h: m.height + pad * 2 };
   }
 
