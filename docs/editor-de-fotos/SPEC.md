@@ -52,7 +52,7 @@ Two large buttons. For **1 second** after one is clicked, all clicks are ignored
   - Use its controls, which are always visible while a text exists (it is selected automatically and shown with a dashed frame). Clicking outside the text does nothing:
     - **Edit text** ("Cambiar texto")
     - **Font** ("Letra"): 2 buttons, **Normal** (Helvetica Neue Bold, the default) and **A mano** (Bradley Hand Bold, handwritten). Each button shows "Aa" in its font.
-    - **Size**: 4 buttons in one row, *Pequeño / Mediano / Grande / Muy grande*
+    - **Size**: a slider with a small "A" and *Pequeño* on the left and a big "A" and *Muy grande* on the right. The text on the photo changes size live while dragging. Large thumb for easy grabbing; arrow keys also work.
     - **Colour**: 8 large swatches (white, black, yellow, red, blue, green, brown, fuchsia)
     - **Delete** ("Borrar texto"), with a confirmation
 - Deleting the text brings back the "Añadir texto" button.
@@ -91,7 +91,7 @@ Output = the photo at its **native pixel size**, not cropped or resized, with th
 
 ### 5.5 Text geometry
 - Text position is stored **relative to the whole output image** (centre point, as fractions 0–1 of width and height). Each text also records which text step it belongs to (`slot` 0 or 1); it is not tied to a photo's half.
-- Text size is stored as a **fraction of the output image's shorter side**: Pequeño 4%, Mediano 7%, Grande 11%, Muy grande 16%. Line height is 1.2×.
+- Text size is stored as a **fraction of the output image's shorter side**, any value from 4% (Pequeño) to 16% (Muy grande); new texts start at 11%. Line height is 1.2×.
 - Outline width = 16% of the font size (11% for Bradley Hand), drawn centred on the letter edges. Shadow blur ≈ 8% of the font size.
 - Text is word-wrapped onto extra lines so no line is wider than 95% of the image; the chosen size is always kept. The dashed text box is always exactly 95% of the image width (not fitted to the words), so it looks the same whatever is typed. Only a single word longer than that width shrinks the text to fit (all modes). Line breaks typed by the user are kept. The text box in the editing dialog is centred, like the text on the photo. Text can still extend past the top/bottom or the sides when dragged there; whatever falls outside is cut off. While dragging, the text's centre is kept inside the image.
 
@@ -136,7 +136,7 @@ Output = the photo at its **native pixel size**, not cropped or resized, with th
   - portrait + portrait, landscape + landscape, and portrait + landscape, in both layouts
   - a photo with an EXIF rotation (taken with a phone held sideways)
   - very large (48 MP) and very small (640 px) photos together
-  - text with several lines in each size and colour, dragged to the corners
+  - text with several lines at several slider sizes and colour, dragged to the corners
   - the saved JPG opened in Preview/Photos shows the expected pixel size and matches the screen
 - Automated smoke test, if Playwright is available: load generated test images, run the collage flow, export, and check the output's dimensions.
 

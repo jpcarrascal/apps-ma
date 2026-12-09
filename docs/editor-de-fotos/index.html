@@ -121,11 +121,25 @@
     display: grid; place-items: center; font-size: 28px; font-weight: 900;
   }
   .swatch.selected { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--accent); }
-  .size-sample { font-weight: 800; line-height: 1; }
   .font-sample { font-weight: 700; font-size: 26px; line-height: 1; }
-  .size-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .size-btn { flex-direction: column; gap: 2px; min-height: 72px; padding: 4px 2px; font-size: 16px; line-height: 1.1; }
-  .size-btn .size-sample { height: 36px; display: flex; align-items: flex-end; }
+  /* Text size slider: small "A" on the left, big "A" on the right. */
+  .size-slider { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+  .size-end { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 15px; color: var(--muted, #555); min-width: 64px; }
+  .size-end b { font-weight: 800; line-height: 1; color: var(--ink, #111); display: flex; align-items: flex-end; height: 38px; }
+  .size-slider input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: transparent; cursor: pointer; margin: 0;
+  }
+  .size-slider input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: #cfc9bf; }
+  .size-slider input[type=range]::-moz-range-track { height: 10px; border-radius: 5px; background: #cfc9bf; }
+  .size-slider input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 36px; height: 36px; margin-top: -13px; border-radius: 50%;
+    background: var(--accent); border: 4px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+  }
+  .size-slider input[type=range]::-moz-range-thumb {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--accent); border: 4px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+  }
+  .size-slider input[type=range]:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
   .btn.tight { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
   .panel-body.text-panel { gap: 14px; }
 
@@ -308,12 +322,9 @@
 'use strict';
 (() => {
   // ================= Constants =================
-  const SIZES = [
-    { key: 's',  label: 'Pequeño',    frac: 0.04, sample: 16 },
-    { key: 'm',  label: 'Mediano',    frac: 0.07, sample: 22 },
-    { key: 'l',  label: 'Grande',     frac: 0.11, sample: 28 },
-    { key: 'xl', label: 'Muy grande', frac: 0.16, sample: 36 },
-  ];
+  // Text size = letter height as a fraction of the image's shorter side, chosen with a slider
+  // anywhere between "Pequeño" and "Muy grande".
+  const SIZE_MIN = 0.04, SIZE_MAX = 0.16, SIZE_DEFAULT = 0.11;
   const COLORS = [
     { v: '#ffffff', n: 'Blanco' },  { v: '#111111', n: 'Negro' },
     { v: '#ffd400', n: 'Amarillo' },{ v: '#e0201b', n: 'Rojo' },
@@ -386,7 +397,7 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TEXT_BOX_W = 0.95; // text wraps within, and its box spans, 95% of the image width
-  const sizeFrac = (key) => (SIZES.find(s => s.key === key) || SIZES[2]).frac;
+  const sizeFrac = (v) => clamp(Number(v) || SIZE_DEFAULT, SIZE_MIN, SIZE_MAX);
   const fontStr = (px, font = FONTS.sans) => `bold ${px}px ${font.family}`;
   function isLight(hex) {
     const n = parseInt(hex.slice(1), 16);
@@ -959,7 +970,7 @@
     if (!content) return;
     // Start in the middle of the photo this step is about.
     const R = 1000, c = cells(R, R)[state.mode === 'collage' ? slot : 0];
-    state.texts.push({ slot, content, x: (c.x + c.w / 2) / R, y: (c.y + c.h / 2) / R, size: 'l', color: '#ffffff', font: 'sans' });
+    state.texts.push({ slot, content, x: (c.x + c.w / 2) / R, y: (c.y + c.h / 2) / R, size: SIZE_DEFAULT, color: '#ffffff', font: 'sans' });
     markDirty();
     update();
   }
@@ -1132,7 +1143,6 @@
       case 'addText': addText(); break;
       case 'editText': if (t) editText(t); break;
       case 'deleteText': if (t) deleteText(t); break;
-      case 'size': if (t) { t.size = b.dataset.size; markDirty(); update(); } break;
       case 'color': if (t) { t.color = b.dataset.color; markDirty(); update(); } break;
       case 'font': if (t) { t.font = b.dataset.font; markDirty(); update(); } break;
       case 'save': save(); break;
@@ -1152,6 +1162,15 @@
   });
 
   let pendingSlot = 0;
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'sizeSlider') return;
+    const t = activeText();
+    if (!t) return;
+    t.size = Number(e.target.value);
+    markDirty();
+    scheduleRender();
+  });
+
   els.file.addEventListener('change', () => {
     const files = els.file.files ? Array.from(els.file.files) : [];
     if (!files.length) return;
@@ -1291,8 +1310,10 @@
                     </div>
                   </div>
                   <div class="group"><div class="group-title">Tamaño</div>
-                    <div class="size-row">
-                      ${SIZES.map(s => `<button class="btn size-btn ${t.size === s.key ? 'selected' : ''}" data-action="size" data-size="${s.key}"><span class="size-sample" style="font-size:${s.sample}px">A</span>${s.label}</button>`).join('')}
+                    <div class="size-slider">
+                      <span class="size-end" aria-hidden="true"><b style="font-size:16px">A</b>Pequeño</span>
+                      <input type="range" id="sizeSlider" min="${SIZE_MIN}" max="${SIZE_MAX}" step="0.001" value="${sizeFrac(t.size)}" aria-label="Tamaño del texto">
+                      <span class="size-end" aria-hidden="true"><b style="font-size:38px">A</b>Muy grande</span>
                     </div>
                   </div>
                   <div class="group"><div class="group-title">Color</div>
