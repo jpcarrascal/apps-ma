@@ -202,7 +202,7 @@
   .modal-box h2 { font-size: 28px; }
   .modal-box textarea {
     font: inherit; font-size: 26px; padding: 14px;
-    min-height: 150px; resize: vertical;
+    min-height: 150px; resize: vertical; text-align: center;
     border: 2px solid var(--line); border-radius: 12px;
   }
   .modal-box textarea:focus { outline: 3px solid var(--accent); border-color: var(--accent); }
@@ -663,13 +663,31 @@
     ctx.restore();
   }
 
+  // Greedy word wrap: each typed line becomes one or more lines no wider than maxW.
+  function wrapLines(ctx, text, maxW) {
+    const out = [];
+    for (const para of text.split('\n')) {
+      const words = para.split(/ +/).filter(Boolean);
+      if (!words.length) { out.push(''); continue; }
+      let line = words[0];
+      for (const w of words.slice(1)) {
+        const tryLine = line + ' ' + w;
+        if (ctx.measureText(tryLine).width <= maxW) line = tryLine;
+        else { out.push(line); line = w; }
+      }
+      out.push(line);
+    }
+    return out;
+  }
+
   function textMetrics(ctx, t, W, H) {
     let fs = Math.max(1, sizeFrac(t.size) * Math.min(W, H));
     ctx.font = fontStr(fs, fontOf(t));
-    const lines = t.content.split('\n');
-    let width = Math.max(1, ...lines.map(l => ctx.measureText(l).width));
-    // Shrink the text if its widest line wouldn't fit in 94% of the image width.
+    // Wrap to 94% of the image width so the chosen size is kept.
     const maxW = 0.94 * W;
+    const lines = wrapLines(ctx, t.content, maxW);
+    let width = Math.max(1, ...lines.map(l => ctx.measureText(l).width));
+    // Only a single word longer than the whole width forces the text smaller.
     if (width > maxW) { fs *= maxW / width; width = maxW; ctx.font = fontStr(fs, fontOf(t)); }
     const lh = fs * LINE_HEIGHT;
     const height = lines.length * lh;
