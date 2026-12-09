@@ -93,7 +93,7 @@ Output = the photo at its **native pixel size**, not cropped or resized, with th
 - Text position is stored **relative to the whole output image** (centre point, as fractions 0–1 of width and height). Each text also records which text step it belongs to (`slot` 0 or 1); it is not tied to a photo's half.
 - Text size is stored as a **fraction of the output image's shorter side**: Pequeño 4%, Mediano 7%, Grande 11%, Muy grande 16%. Line height is 1.2×.
 - Outline width = 16% of the font size (11% for Bradley Hand), drawn centred on the letter edges. Shadow blur ≈ 8% of the font size.
-- Text is word-wrapped onto extra lines so no line is wider than 94% of the image; the chosen size is always kept. Only a single word longer than that width shrinks the text to fit (all modes). Line breaks typed by the user are kept. The text box in the editing dialog is centred, like the text on the photo. Text can still extend past the top/bottom or the sides when dragged there; whatever falls outside is cut off. While dragging, the text's centre is kept inside the image.
+- Text is word-wrapped onto extra lines so no line is wider than 90% of the image; the chosen size is always kept. The dashed text box is always exactly 90% of the image width (not fitted to the words), so it looks the same whatever is typed. Only a single word longer than that width shrinks the text to fit (all modes). Line breaks typed by the user are kept. The text box in the editing dialog is centred, like the text on the photo. Text can still extend past the top/bottom or the sides when dragged there; whatever falls outside is cut off. While dragging, the text's centre is kept inside the image.
 
 ### 5.6 Export
 - Rendered on an offscreen canvas at full output resolution.
